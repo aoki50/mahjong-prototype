@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>4人対戦AIコーチング麻雀プロトタイプ</title>
+<style>
+  body {
+    font-family: sans-serif;
+    background-color: #2b7a0b;
+    color: white;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .info-panel {
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 10px;
+    margin-bottom: 10px;
+    font-size: 16px;
+    text-align: center;
+    width: 100%;
+    max-width: 800px;
+  }
+  .board {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 800px;
+  }
+  .player-area {
+    margin: 5px;
+    text-align: center;
+    background-color: rgba(0, 0, 0, 0.1);
+    padding: 5px;
+    border-radius: 5px;
+    width: 100%;
+  }
+  .area-title {
+    font-size: 14px;
+    margin-bottom: 5px;
+  }
+  .tile-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    min-height: 35px;
+    margin-bottom: 5px;
+  }
+  .tile {
+    display: inline-block;
+    background-color: white;
+    color: black;
+    border: 2px solid #ccc;
+    border-radius: 4px;
+    padding: 3px 6px;
+    margin: 2px;
+    font-size: 16px;
+    text-align: center;
+    min-width: 20px;
+  }
+  .tile.furo {
+    background-color: #ffe0b2;
+    border-color: #b18000;
+  }
+  .tile.riichi-tile {
+    background-color: #ffcdd2;
+    border-color: #d32f2f;
+  }
+  .tile.riichi-discard {
+    background-color: #b3e5fc !important;
+    border-color: #0288d1 !important;
+    font-weight: bold;
+  }
+  .tile.highlight-target {
+    background-color: #fff59d !important;
+    border-color: #fbc02d !important;
+    box-shadow: 0 0 10px #fbc02d;
+    font-weight: bold;
+  }
+  .cpu-hand .tile {
+    background-color: #555;
+    color: #555;
+    border-color: #444;
+  }
+  .cpu-hand .tile.reveal {
+    background-color: #e0f7fa;
+    color: black;
+    border-color: #ccc;
+  }
+  .my-hand .tile, #furo-0 .tile {
+    padding: 12px 8px;
+    font-size: 22px;
+    min-width: 30px;
+  }
+  .my-hand .tile {
+    cursor: pointer;
+  }
+  .my-hand .tile:hover {
+    background-color: #e0e0e0;
+  }
+  .active-turn {
+    color: #ffcc00;
+  }
+  .action-panel {
+    margin-top: 10px;
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    background-color: #ffcc00;
+    color: black;
+    border: none;
+    padding: 10px 20px;
+    font-size: 18px;
+    border-radius: 5px;
+    cursor: pointer;
+    display: none;
+  }
+  .btn:hover {
+    background-color: #ffa500;
+  }
+  #ron-btn {
+    background-color: #ff5252;
+    color: white;
+  }
+  #ron-btn:hover {
+    background-color: #d32f2f;
+  }
+  .btn.pass {
+    background-color: #888;
+    color: white;
+  }
+  .btn.pass:hover {
+    background-color: #666;
+  }
+  .btn.next {
+    background-color: #4caf50;
+    color: white;
+  }
+  .btn.next:hover {
+    background-color: #45a049;
+  }
+</style>
+</head>
+<body>
+
+<div class="info-panel" id="info">
+  山牌残り: 136枚 | ドラ: 未設定 | 裏ドラ: ？？ | 現在のターン: 準備中
+</div>
+
+<div class="board">
+  <div class="player-area">
+    <div class="area-title" id="title-2">対面</div>
+    <div style="display: flex; justify-content: center; gap: 10px; align-items: center;">
+      <div class="tile-container cpu-hand" id="hand-2"></div>
+      <div class="tile-container" id="furo-2"></div>
+    </div>
+    <div class="tile-container" id="discard-2"></div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; width: 100%;">
+    <div class="player-area" style="width: 48%;">
+      <div class="area-title" id="title-3">上家</div>
+      <div style="display: flex; justify-content: center; gap: 10px; align-items: center;">
+        <div class="tile-container cpu-hand" id="hand-3"></div>
+        <div class="tile-container" id="furo-3"></div>
+      </div>
+      <div class="tile-container" id="discard-3"></div>
+    </div>
+    <div class="player-area" style="width: 48%;">
+      <div class="area-title" id="title-1">下家</div>
+      <div style="display: flex; justify-content: center; gap: 10px; align-items: center;">
+        <div class="tile-container cpu-hand" id="hand-1"></div>
+        <div class="tile-container" id="furo-1"></div>
+      </div>
+      <div class="tile-container" id="discard-1"></div>
+    </div>
+  </div>
+
+  <div class="player-area">
+    <div class="area-title" id="title-0">自分</div>
+    <div class="tile-container" id="discard-0"></div>
+    <div style="display: flex; justify-content: center; gap: 10px; align-items: flex-end;">
+      <div class="tile-container my-hand" id="my-hand"></div>
+      <div class="tile-container" id="furo-0"></div>
+    </div>
+    <div class="action-panel">
+      <button class="btn" id="tsumo-btn" onclick="declareTsumo()">ツモ！</button>
+      <button class="btn" id="ron-btn" onclick="executeRon()">ロン！</button>
+      <button class="btn" id="riichi-btn" onclick="executeRiichi()">リーチ</button>
+      <button class="btn" id="pon-btn" onclick="executePon()">ポン</button>
+      <button class="btn" id="kan-btn" onclick="executeKan()">カン</button>
+      <button class="btn" id="chi-btn" onclick="executeChi()">チー</button>
+      <button class="btn pass" id="pass-btn" onclick="executePass()">パス</button>
+      <button class="btn next" id="next-kyoku-btn" onclick="startKyoku()">次の局へ進む</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const tileTypes = [
+  '1萬','2萬','3萬','4萬','5萬','6萬','7萬','8萬','9萬',
+  '1筒','2筒','3筒','4筒','5筒','6筒','7筒','8筒','9筒',
+  '1索','2索','3索','4索','5索','6索','7索','8索','9索',
+  '東','南','西','北','白','発','中'
+];
+
+let deck = [];
+let hands = [[], [], [], []];
+let discards = [[], [], [], []];
+let melds = [[], [], [], []];
+let kanCounts = [0, 0, 0, 0];
+let playerScores = [25000, 25000, 25000, 25000];
+let currentTurn = 0;
+let dora = '';
+let uraDora = '';
+let gameOver = false;
+
+let isRiichi = false;
+let riichiDeclared = false;
+let pendingNaki = null;
+let cpuRiichi = [false, false, false, false];
+
+let oya = 0; 
+let kyoku = 1; 
+let honba = 0;
+
+const basePlayerNames = ["自分", "下家", "対面", "上家"];
+const windNames = ["東", "南", "西", "北"];
+
+function getPlayerDisplayName(i) {
+  let windIdx = (i - oya + 4) % 4;
+  return basePlayerNames[i] + "/" + windNames[windIdx] + "家";
+}
+
+function sortHand(hand) {
+  hand.sort((a, b) => tileTypes.indexOf(a) - tileTypes.indexOf(b));
+}
+
+function initGame() {
+  playerScores = [25000, 25000, 25000, 25000];
+  oya = 0;
+  kyoku = 1;
+  honba = 0;
+  startKyoku();
+}
+
+function startKyoku() {
+  deck = [];
+  hands = [[], [], [], []];
+  discards = [[], [], [], []];
+  melds = [[], [], [], []];
+  kanCounts = [0, 0, 0, 0];
+  currentTurn = oya; 
+  gameOver = false;
+  isRiichi = false;
+  riichiDeclared = false;
+  pendingNaki = null;
+  cpuRiichi = [false, false, false, false];
+  hideAllButtons();
+
+  for (let i = 0; i < 4; i++) {
+    deck = deck.concat(tileTypes);
+  }
+  deck.sort(() => Math.random() - 0.5);
+
+  dora = deck.pop();
+  uraDora = deck.pop();
+
+  for(let i=0; i<13; i++){
+    for(let j=0; j<4; j++){
+      hands[j].push(deck.pop());
+    }
+  }
+  sortHand(hands[0]);
+  
+  render();
+  nextTurn();
+}
+
+function judgeTenpai(hand) {
+  for (let j = 0; j < tileTypes.length; j++) {
+    let testHand = [...hand, tileTypes[j]];
+    if (checkAgari(testHand)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function render() {
+  let turnText = currentTurn === 0 ? '自分' : getPlayerDisplayName(currentTurn);
+  if (gameOver) turnText = 'ゲーム終了';
+  
+  let infoText = '東' + kyoku + '局 ' + honba + '本場 | 山牌残り: ' + deck.length + '枚 | ドラ: ' + dora;
+  if (gameOver) {
+    infoText += ' | 裏ドラ: ' + uraDora;
+  } else {
+    infoText += ' | 裏ドラ: ？？';
+  }
+  infoText += ' | 現在のターン: ' + turnText;
+  
+  document.getElementById('info').textContent = infoText;
+  
+  for(let i=0; i<4; i++){
+    const titleEl = document.getElementById('title-' + i);
+    if (titleEl) {
+      let displayName = getPlayerDisplayName(i) + ' 持ち点: ' + playerScores[i] + '点';
+      if (gameOver) {
+        let isTenpai = judgeTenpai(hands[i]);
+        displayName += isTenpai ? " 【聴牌】" : " 【ノーテン】";
+      }
+      titleEl.textContent = displayName;
+      titleEl.className = 'area-title' + (currentTurn === i && !gameOver ? ' active-turn' : '');
+    }
+  }
+
+  const handContainer = document.getElementById('my-hand');
+  const furoContainer0 = document.getElementById('furo-0');
+  if (handContainer) {
+    handContainer.innerHTML = '';
+    hands[0].forEach((tile, index) => {
+      const el = document.createElement('span');
+      let tileClass = isRiichi ? 'tile riichi-tile' : 'tile';
+      
+      if (pendingNaki) {
+        let isMatch = false;
+        if (tile === pendingNaki.tile && !pendingNaki.canRon) {
+          isMatch = true;
+        }
+        if (pendingNaki.chiCombinations && pendingNaki.chiCombinations.flat().includes(tile)) {
+          isMatch = true;
+        }
+        if (isMatch) {
+          tileClass += ' highlight-target';
+        }
+      }
+      
+      el.className = tileClass;
+      el.textContent = tile;
+      if (!isRiichi && !riichiDeclared && currentTurn === 0) {
+        el.onclick = () => playerDiscard(index);
+      } else if (riichiDeclared && currentTurn === 0) {
+        el.onclick = () => playerDiscard(index);
+      }
+      handContainer.appendChild(el);
+    });
+  }
+  if (furoContainer0) {
+    furoContainer0.innerHTML = '';
+    melds[0].forEach(tile => {
+      const el = document.createElement('span');
+      el.className = 'tile furo';
+      el.textContent = tile;
+      furoContainer0.appendChild(el);
+    });
+  }
+
+  for(let i=1; i<4; i++){
+    const cpuHandContainer = document.getElementById('hand-' + i);
+    const cpuFuroContainer = document.getElementById('furo-' + i);
+    if (cpuHandContainer) {
+      cpuHandContainer.innerHTML = '';
+      hands[i].forEach(tile => {
+        const el = document.createElement('span');
+        if (gameOver) {
+          el.className = cpuRiichi[i] ? 'tile reveal riichi-tile' : 'tile reveal';
+          el.textContent = tile;
+        } else {
+          el.className = cpuRiichi[i] ? 'tile riichi-tile' : 'tile';
+          el.textContent = '？';
+        }
+        cpuHandContainer.appendChild(el);
+      });
+    }
+    if (cpuFuroContainer) {
+      cpuFuroContainer.innerHTML = '';
+      melds[i].forEach(tile => {
+        const el = document.createElement('span');
+        el.className = 'tile furo';
+        el.textContent = tile;
+        cpuFuroContainer.appendChild(el);
+      });
+    }
+  }
+
+  for(let i=0; i<4; i++){
+    const discardContainer = document.getElementById('discard-' + i);
+    if (discardContainer) {
+      discardContainer.innerHTML = '';
+      discards[i].forEach((discardObj, idx) => {
+        const el = document.createElement('span');
+        let tileClass = 'tile';
+        
+        if (discardObj.isRiichi) {
+          tileClass += ' riichi-discard';
+        }
+        
+        if (pendingNaki && pendingNaki.fromPlayer === i && idx === discards[i].length - 1) {
+          tileClass += ' highlight-target';
+        }
+        
+        el.className = tileClass;
+        el.textContent = discardObj.tile;
+        discardContainer.appendChild(el);
+      });
+    }
+  }
+}
+
+function cpuSelectDiscard(hand) {
+  let counts = {};
+  hand.forEach(t => counts[t] = (counts[t] || 0) + 1);
+
+  for (let i = 27; i < tileTypes.length; i++) {
+    let tile = tileTypes[i];
+    if (counts[tile] === 1) {
+      return hand.indexOf(tile);
+    }
+  }
+
+  const endTiles = ['1萬','9萬','1筒','9筒','1索','9索'];
+  for (let tile of endTiles) {
+    if (counts[tile] === 1) {
+      let idx = tileTypes.indexOf(tile);
+      let hasNeighbor = false;
+      if (tile.includes('1')) {
+        if (counts[tileTypes[idx + 1]] > 0 || counts[tileTypes[idx + 2]] > 0) hasNeighbor = true;
+      } else if (tile.includes('9')) {
+        if (counts[tileTypes[idx - 1]] > 0 || counts[tileTypes[idx - 2]] > 0) hasNeighbor = true;
+      }
+      if (!hasNeighbor) return hand.indexOf(tile);
+    }
+  }
+
+  for (let i = 0; i < 27; i++) {
+    let tile = tileTypes[i];
+    if (counts[tile] === 1) {
+      let numIndex = i % 9;
+      if (numIndex >= 1 && numIndex <= 7) {
+        let hasNeighbor = false;
+        if (counts[tileTypes[i - 1]] > 0 || counts[tileTypes[i + 1]] > 0 ||
+            (numIndex >= 2 && counts[tileTypes[i - 2]] > 0) ||
+            (numIndex <= 6 && counts[tileTypes[i + 2]] > 0)) {
+          hasNeighbor = true;
+        }
+        if (!hasNeighbor) return hand.indexOf(tile);
+      }
+    }
+  }
+
+  return Math.floor(Math.random() * hand.length);
+}
+
+function nextTurn() {
+  if (gameOver) return;
+
+  if (deck.length === 0) {
+    gameOver = true;
+    
+    let tenpaiStatus = [];
+    for(let i=0; i<4; i++) {
+      sortHand(hands[i]);
+      tenpaiStatus.push(judgeTenpai(hands[i]));
+    }
+    
+    let tenpaiCount = tenpaiStatus.filter(status => status).length;
+    
+    if (tenpaiCount > 0 && tenpaiCount < 4) {
+      let receiveScore = 3000 / tenpaiCount;
+      let payScore = 3000 / (4 - tenpaiCount);
+      for(let i=0; i<4; i++) {
+        if (tenpaiStatus[i]) {
+          playerScores[i] += receiveScore;
+        } else {
+          playerScores[i] -= payScore;
+        }
+      }
+    }
+    
+    let summary = '山牌がなくなりました。流局です。テンパイ罰符の清算を行います。\n\n';
+    for(let i=0; i<4; i++) {
+      summary += getPlayerDisplayName(i) + ': ' + (tenpaiStatus[i] ? '聴牌' : 'ノーテン') + '\n';
+    }
+    
+    render();
+    let oyaRenchan = tenpaiStatus[oya];
+    processKyokuEnd(oyaRenchan, summary);
+    return;
+  }
+
+  let drawnTile = deck.pop();
+  hands[currentTurn].push(drawnTile);
+
+  render();
+
+  if (currentTurn === 0) {
+    if (checkAgari(hands[0])) {
+      document.getElementById('tsumo-btn').style.display = 'inline-block';
+      if (isRiichi) return;
+    }
+    
+    if (isRiichi) {
+      setTimeout(() => {
+        if (gameOver || currentTurn !== 0) return;
+        let lastIndex = hands[0].length - 1;
+        playerDiscard(lastIndex);
+      }, 1500);
+    } else {
+      checkTsumoButton();
+    }
+  } else {
+    hideAllButtons();
+    const myTurn = currentTurn;
+
+    if (cpuRiichi[myTurn]) {
+      setTimeout(() => {
+        if (gameOver || currentTurn !== myTurn) return;
+        
+        if (checkAgari(hands[myTurn])) {
+          processAgari(myTurn, -1, true, '');
+          return;
+        }
+        
+        let lastIndex = hands[myTurn].length - 1;
+        let discarded = hands[myTurn].splice(lastIndex, 1)[0];
+        discards[myTurn].push({ tile: discarded, isRiichi: false });
+        sortHand(hands[myTurn]);
+        render();
+        
+        setTimeout(() => {
+          if (gameOver || currentTurn !== myTurn) return;
+          checkNakiOpportunities(discarded, myTurn);
+        }, 400);
+      }, 1500);
+      return;
+    }
+
+    setTimeout(() => {
+      if (gameOver || currentTurn !== myTurn) return;
+      
+      if (checkAgari(hands[myTurn])) {
+        processAgari(myTurn, -1, true, '');
+        return;
+      }
+
+      let canRiichi = checkRiichiAvailable(myTurn);
+      let isRiichiDiscard = false;
+      let discardIndex = -1;
+
+      if (canRiichi) {
+        for (let i = 0; i < hands[myTurn].length; i++) {
+          let tempHand = [...hands[myTurn]];
+          tempHand.splice(i, 1);
+          let isTenpaiDiscard = false;
+          for (let j = 0; j < tileTypes.length; j++) {
+            if (checkAgari([...tempHand, tileTypes[j]])) {
+              isTenpaiDiscard = true;
+              break;
+            }
+          }
+          if (isTenpaiDiscard) {
+            discardIndex = i;
+            isRiichiDiscard = true;
+            cpuRiichi[myTurn] = true;
+            break;
+          }
+        }
+      }
+
+      if (!isRiichiDiscard) {
+        discardIndex = cpuSelectDiscard(hands[myTurn]);
+      }
+      
+      let discarded = hands[myTurn].splice(discardIndex, 1)[0];
+      discards[myTurn].push({ tile: discarded, isRiichi: isRiichiDiscard });
+      sortHand(hands[myTurn]);
+      
+      render();
+      
+      if (isRiichiDiscard) {
+        alert(getPlayerDisplayName(myTurn) + 'がリーチを宣言しました！');
+      }
+      
+      setTimeout(() => {
+        if (gameOver || currentTurn !== myTurn) return;
+        checkNakiOpportunities(discarded, myTurn);
+      }, 400);
+    }, 800);
+  }
+}
+
+function playerDiscard(index) {
+  if (gameOver) return;
+  if (currentTurn !== 0) return;
+  
+  let discarded = hands[0].splice(index, 1)[0];
+  
+  let isRiichiTile = riichiDeclared;
+  discards[0].push({ tile: discarded, isRiichi: isRiichiTile });
+  
+  if (riichiDeclared) {
+    isRiichi = true;
+    riichiDeclared = false;
+    alert('リーチを宣言しました。これ以降は自動でツモ切りします。');
+  }
+  
+  sortHand(hands[0]);
+  hideAllButtons();
+  currentTurn = 1;
+  render();
+  nextTurn();
+}
+
+function checkNakiOpportunities(tile, fromPlayer) {
+  let testHand = [...hands[0], tile];
+  let canRon = checkAgari(testHand);
+
+  let tileCount = hands[0].filter(t => t === tile).length;
+  let canPon = tileCount >= 2;
+  let canKan = tileCount === 3;
+  let canChi = false;
+  let chiCombinations = [];
+
+  if (isRiichi) {
+    if (canRon) {
+      pendingNaki = { tile: tile, fromPlayer: fromPlayer, canRon: true };
+      render();
+      document.getElementById('ron-btn').style.display = 'inline-block';
+      document.getElementById('pass-btn').style.display = 'inline-block';
+    } else {
+      let cpuNakiOccurred = checkCpuNakiOpportunities(tile, fromPlayer);
+      if (!cpuNakiOccurred) {
+        currentTurn = (fromPlayer + 1) % 4;
+        nextTurn();
+      }
+    }
+    return;
+  }
+
+  if (fromPlayer === 3) {
+    let idx = tileTypes.indexOf(tile);
+    if (idx < 27) {
+      let suitA = Math.floor(idx / 9);
+      let num = (idx % 9) + 1;
+
+      let hasTile = (n) => {
+        if (n < 1 || n > 9) return false;
+        let targetTile = tileTypes[suitA * 9 + n - 1];
+        return hands[0].includes(targetTile);
+      };
+
+      if (hasTile(num - 2) && hasTile(num - 1)) {
+        canChi = true;
+        chiCombinations.push([tileTypes[suitA * 9 + num - 3], tileTypes[suitA * 9 + num - 2]]);
+      }
+      if (hasTile(num - 1) && hasTile(num + 1)) {
+        canChi = true;
+        chiCombinations.push([tileTypes[suitA * 9 + num - 2], tileTypes[suitA * 9 + num]]);
+      }
+      if (hasTile(num + 1) && hasTile(num + 2)) {
+        canChi = true;
+        chiCombinations.push([tileTypes[suitA * 9 + num], tileTypes[suitA * 9 + num + 1]]);
+      }
+    }
+  }
+
+  if (canPon || canChi || canKan || canRon) {
+    pendingNaki = { tile: tile, fromPlayer: fromPlayer, canPon: canPon, canChi: canChi, canKan: canKan, canRon: canRon, chiCombinations: chiCombinations };
+    render();
+    if (canRon) document.getElementById('ron-btn').style.display = 'inline-block';
+    if (canPon) document.getElementById('pon-btn').style.display = 'inline-block';
+    if (canKan) document.getElementById('kan-btn').style.display = 'inline-block';
+    if (canChi) document.getElementById('chi-btn').style.display = 'inline-block';
+    document.getElementById('pass-btn').style.display = 'inline-block';
+  } else {
+    let cpuNakiOccurred = checkCpuNakiOpportunities(tile, fromPlayer);
+    if (!cpuNakiOccurred) {
+      currentTurn = (fromPlayer + 1) % 4;
+      nextTurn();
+    }
+  }
+}
+
+function checkCpuNakiOpportunities(tile, fromPlayer) {
+  for (let i = 1; i < 4; i++) {
+    if (i === fromPlayer) continue;
+    let testHand = [...hands[i], tile];
+    if (checkAgari(testHand)) {
+      processAgari(i, fromPlayer, false, tile);
+      return true;
+    }
+  }
+
+  for (let i = 1; i < 4; i++) {
+    if (i === fromPlayer || cpuRiichi[i]) continue;
+    let tileCount = hands[i].filter(t => t === tile).length;
+    
+    let isYakuTile = ['白','発','中'].includes(tile) || tile === dora;
+    let windIdx = (i - oya + 4) % 4;
+    if (tile === windNames[windIdx] || tile === '東') isYakuTile = true;
+
+    if (tileCount === 3 && Math.random() < 0.4) {
+      cpuExecuteKan(i, fromPlayer, tile);
+      return true;
+    }
+    if (tileCount === 2) {
+      let ponChance = isYakuTile ? 0.9 : 0.25;
+      if (Math.random() < ponChance) {
+        cpuExecutePon(i, fromPlayer, tile);
+        return true;
+      }
+    }
+  }
+
+  let nextTarget = (fromPlayer + 1) % 4;
+  if (nextTarget !== 0 && !cpuRiichi[nextTarget]) {
+    let combo = getCpuChiCombo(nextTarget, tile);
+    if (combo && Math.random() < 0.25) {
+      cpuExecuteChi(nextTarget, fromPlayer, tile, combo);
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function getCpuChiCombo(cpuIdx, tile) {
+  let idx = tileTypes.indexOf(tile);
+  if (idx >= 27) return null;
+  let suitA = Math.floor(idx / 9);
+  let num = (idx % 9) + 1;
+  let hand = hands[cpuIdx];
+  
+  let hasTile = (n) => {
+    if (n < 1 || n > 9) return false;
+    return hand.includes(tileTypes[suitA * 9 + n - 1]);
+  };
+  
+  if (hasTile(num - 2) && hasTile(num - 1)) {
+    return [tileTypes[suitA * 9 + num - 3], tileTypes[suitA * 9 + num - 2]];
+  }
+  if (hasTile(num - 1) && hasTile(num + 1)) {
+    return [tileTypes[suitA * 9 + num - 2], tileTypes[suitA * 9 + num]];
+  }
+  if (hasTile(num + 1) && hasTile(num + 2)) {
+    return [tileTypes[suitA * 9 + num], tileTypes[suitA * 9 + num + 1]];
+  }
+  return null;
+}
+
+function cpuExecutePon(cpuIdx, fromPlayer, tile) {
+  alert(getPlayerDisplayName(cpuIdx) + 'がポンを宣言しました！');
+  discards[fromPlayer].pop();
+  let count = 0;
+  for (let i = hands[cpuIdx].length - 1; i >= 0; i--) {
+    if (hands[cpuIdx][i] === tile && count < 2) {
+      hands[cpuIdx].splice(i, 1);
+      count++;
+    }
+  }
+  melds[cpuIdx].push(tile, tile, tile);
+  currentTurn = cpuIdx;
+  render();
+  triggerCpuDiscardAfterNaki(cpuIdx);
+}
+
+function cpuExecuteKan(cpuIdx, fromPlayer, tile) {
+  alert(getPlayerDisplayName(cpuIdx) + 'がカンを宣言しました！');
+  discards[fromPlayer].pop();
+  hands[cpuIdx] = hands[cpuIdx].filter(t => t !== tile);
+  melds[cpuIdx].push(tile, tile, tile, tile);
+  kanCounts[cpuIdx]++;
+  
+  if (deck.length > 0) {
+    let drawnTile = deck.pop();
+    hands[cpuIdx].push(drawnTile);
+  }
+  currentTurn = cpuIdx;
+  render();
+  
+  if (checkAgari(hands[cpuIdx])) {
+    processAgari(cpuIdx, -1, true, '');
+  } else {
+    triggerCpuDiscardAfterNaki(cpuIdx);
+  }
+}
+
+function cpuExecuteChi(cpuIdx, fromPlayer, tile, combo) {
+  alert(getPlayerDisplayName(cpuIdx) + 'がチーを宣言しました！');
+  discards[fromPlayer].pop();
+  combo.forEach(t => {
+    let idx = hands[cpuIdx].indexOf(t);
+    if (idx !== -1) hands[cpuIdx].splice(idx, 1);
+  });
+  melds[cpuIdx].push(combo[0], combo[1], tile);
+  melds[cpuIdx].sort((a, b) => tileTypes.indexOf(a) - tileTypes.indexOf(b));
+  currentTurn = cpuIdx;
+  render();
+  triggerCpuDiscardAfterNaki(cpuIdx);
+}
+
+function triggerCpuDiscardAfterNaki(cpuIdx) {
+  setTimeout(() => {
+    if (gameOver || currentTurn !== cpuIdx) return;
+    let discardIndex = cpuSelectDiscard(hands[cpuIdx]);
+    let discarded = hands[cpuIdx].splice(discardIndex, 1)[0];
+    discards[cpuIdx].push({ tile: discarded, isRiichi: false });
+    sortHand(hands[cpuIdx]);
+    render();
+    
+    setTimeout(() => {
+      if (gameOver || currentTurn !== cpuIdx) return;
+      checkNakiOpportunities(discarded, cpuIdx);
+    }, 400);
+  }, 1000);
+}
+
+function executePon() {
+  if (!pendingNaki) return;
+  let tile = pendingNaki.tile;
+  discards[pendingNaki.fromPlayer].pop();
+  let count = 0;
+  for (let i = hands[0].length - 1; i >= 0; i--) {
+    if (hands[0][i] === tile && count < 2) {
+      hands[0].splice(i, 1);
+      count++;
+    }
+  }
+  melds[0].push(tile, tile, tile);
+  currentTurn = 0;
+  pendingNaki = null;
+  hideAllButtons();
+  render();
+}
+
+function executeKan() {
+  if (currentTurn === 0 && !pendingNaki) {
+    let counts = {};
+    hands[0].forEach(t => counts[t] = (counts[t] || 0) + 1);
+    let kanTile = '';
+    for (let t in counts) {
+      if (counts[t] === 4) {
+        kanTile = t;
+        break;
+      }
+    }
+    if (!kanTile) return;
+    
+    hands[0] = hands[0].filter(t => t !== kanTile);
+    melds[0].push(kanTile, kanTile, kanTile, kanTile);
+    kanCounts[0]++;
+    
+    if (deck.length > 0) {
+      let drawnTile = deck.pop();
+      hands[0].push(drawnTile);
+    } else {
+      gameOver = true;
+      alert('山牌がなくなりました。流局です。');
+    }
+    hideAllButtons();
+    render();
+    checkTsumoButton();
+    return;
+  }
+
+  if (!pendingNaki || !pendingNaki.canKan) return;
+  let tile = pendingNaki.tile;
+  discards[pendingNaki.fromPlayer].pop();
+  for (let i = hands[0].length - 1; i >= 0; i--) {
+    if (hands[0][i] === tile) {
+      hands[0].splice(i, 1);
+    }
+  }
+  melds[0].push(tile, tile, tile, tile);
+  kanCounts[0]++;
+  
+  if (deck.length > 0) {
+    let drawnTile = deck.pop();
+    hands[0].push(drawnTile);
+  } else {
+    gameOver = true;
+    alert('山牌がなくなりました。流局です。');
+  }
+  currentTurn = 0;
+  pendingNaki = null;
+  hideAllButtons();
+  render();
+  checkTsumoButton();
+}
+
+function executeChi() {
+  if (!pendingNaki || !pendingNaki.canChi) return;
+  let tile = pendingNaki.tile;
+  let combo = pendingNaki.chiCombinations[0];
+  discards[pendingNaki.fromPlayer].pop();
+  combo.forEach(t => {
+    let idx = hands[0].indexOf(t);
+    if (idx !== -1) hands[0].splice(idx, 1);
+  });
+  melds[0].push(combo[0], combo[1], tile);
+  melds[0].sort((a, b) => tileTypes.indexOf(a) - tileTypes.indexOf(b));
+  currentTurn = 0;
+  pendingNaki = null;
+  hideAllButtons();
+  render();
+}
+
+function declareTsumo() {
+  processAgari(0, -1, true, '');
+}
+
+function executeRon() {
+  if (!pendingNaki || !pendingNaki.canRon) return;
+  processAgari(0, pendingNaki.fromPlayer, false, pendingNaki.tile);
+}
+
+function processAgari(winPlayer, feedPlayer, isTsumo, tile) {
+  gameOver = true;
+  for(let i=1; i<4; i++) {
+    sortHand(hands[i]);
+  }
+
+  if (!isTsumo) {
+    hands[winPlayer].push(tile);
+  }
+  let result = calculateYaku(isTsumo, winPlayer);
+  if (!isTsumo) {
+    hands[winPlayer].pop();
+  }
+
+  let totalScore = 0;
+  let oyaPay = 0;
+  let koPay = 0;
+  let logMessage = '';
+
+  let winIsOya = (winPlayer === oya);
+
+  if (isTsumo) {
+    if (winIsOya) {
+      if (result.han === 1) { totalScore = 1500; koPay = 500; }
+      else if (result.han === 2) { totalScore = 3000; koPay = 1000; }
+      else if (result.han === 3) { totalScore = 6000; koPay = 2000; }
+      else if (result.han >= 4) { totalScore = 12000; koPay = 4000; }
+      
+      playerScores[winPlayer] += koPay * 3;
+      for(let i=0; i<4; i++) {
+        if(i !== winPlayer) playerScores[i] -= koPay;
+      }
+      logMessage = (koPay * 3) + '点（各自から' + koPay + '点受け取り）';
+    } else {
+      if (result.han === 1) { oyaPay = 1000; koPay = 500; totalScore = 2000; }
+      else if (result.han === 2) { oyaPay = 2000; koPay = 1000; totalScore = 4000; }
+      else if (result.han === 3) { oyaPay = 4000; koPay = 2000; totalScore = 6000; } 
+      else if (result.han >= 4) { oyaPay = 4000; koPay = 2000; totalScore = 8000; }
+      
+      playerScores[winPlayer] += totalScore;
+      playerScores[oya] -= oyaPay;
+      for(let i=0; i<4; i++) {
+        if(i !== winPlayer && i !== oya) playerScores[i] -= koPay;
+      }
+      logMessage = totalScore + '点（親から' + oyaPay + '点、子から' + koPay + '点受け取り）';
+    }
+  } else {
+    if (winIsOya) {
+      if (result.han === 1) totalScore = 2400;
+      else if (result.han === 2) totalScore = 4800;
+      else if (result.han === 3) totalScore = 9600;
+      else if (result.han >= 4) totalScore = 12000;
+    } else {
+      if (result.han === 1) totalScore = 1600;
+      else if (result.han === 2) totalScore = 3200;
+      else if (result.han === 3) totalScore = 6400;
+      else if (result.han >= 4) totalScore = 8000;
+    }
+    playerScores[winPlayer] += totalScore;
+    playerScores[feedPlayer] -= totalScore;
+    logMessage = totalScore + '点（' + basePlayerNames[feedPlayer] + 'からの放銃）';
+  }
+
+  render();
+
+  let actionText = isTsumo ? 'ツモ！' : 'ロン！';
+  let announcer = (winPlayer === 0) ? 'あなた' : getPlayerDisplayName(winPlayer);
+  let message = announcer + 'の' + actionText + '\n\n【役の内訳】\n' + result.yakuList.join('\n') + '\n\n【得点】\n' + result.han + '翻 ' + logMessage;
+  
+  let oyaRenchan = (winPlayer === oya);
+  processKyokuEnd(oyaRenchan, message);
+}
+
+function executePass() {
+  if (!pendingNaki) return;
+  let tile = pendingNaki.tile;
+  let fromPlayer = pendingNaki.fromPlayer;
+  pendingNaki = null;
+  hideAllButtons();
+  
+  let cpuNakiOccurred = checkCpuNakiOpportunities(tile, fromPlayer);
+  if (!cpuNakiOccurred) {
+    currentTurn = (fromPlayer + 1) % 4;
+    nextTurn();
+  }
+}
+
+function executeRiichi() {
+  riichiDeclared = true;
+  document.getElementById('riichi-btn').style.display = 'none';
+  alert('捨てる牌を1枚選んでクリックしてください。それでリーチが確定します。');
+}
+
+function hideAllButtons() {
+  document.getElementById('tsumo-btn').style.display = 'none';
+  document.getElementById('ron-btn').style.display = 'none';
+  document.getElementById('riichi-btn').style.display = 'none';
+  document.getElementById('pon-btn').style.display = 'none';
+  document.getElementById('kan-btn').style.display = 'none';
+  document.getElementById('chi-btn').style.display = 'none';
+  document.getElementById('pass-btn').style.display = 'none';
+  document.getElementById('next-kyoku-btn').style.display = 'none';
+}
+
+function checkAgari(hand) {
+  let counts = {};
+  hand.forEach(t => counts[t] = (counts[t] || 0) + 1);
+  for (let tile in counts) {
+    if (counts[tile] >= 2) {
+      let copyCounts = { ...counts };
+      copyCounts[tile] -= 2;
+      if (canMakeMentsu(copyCounts)) return true;
+    }
+  }
+  return false;
+}
+
+function canMakeMentsu(counts) {
+  let total = 0;
+  for (let t in counts) total += counts[t];
+  if (total === 0) return true;
+  for (let i = 0; i < tileTypes.length; i++) {
+    let tile = tileTypes[i];
+    if (counts[tile] > 0) {
+      if (counts[tile] >= 3) {
+        let nextCounts = { ...counts };
+        nextCounts[tile] -= 3;
+        if (canMakeMentsu(nextCounts)) return true;
+      }
+      if (i < 27) {
+        let numIndex = i % 9;
+        if (numIndex <= 6) {
+          let tile2 = tileTypes[i + 1];
+          let tile3 = tileTypes[i + 2];
+          if (counts[tile2] > 0 && counts[tile3] > 0) {
+            let nextCounts = { ...counts };
+            nextCounts[tile]--;
+            nextCounts[tile2]--;
+            nextCounts[tile3]--;
+            if (canMakeMentsu(nextCounts)) return true;
+          }
+        }
+      }
+      return false;
+    }
+  }
+  return false;
+}
+
+function checkRiichiAvailable(idx) {
+  let rStatus = (idx === 0) ? isRiichi : cpuRiichi[idx];
+  if (melds[idx].length > 0 || rStatus) return false;
+  if (hands[idx].length !== 14) return false;
+  for (let i = 0; i < hands[idx].length; i++) {
+    let tempHand = [...hands[idx]];
+    tempHand.splice(i, 1);
+    for (let j = 0; j < tileTypes.length; j++) {
+      let testHand = [...tempHand, tileTypes[j]];
+      if (checkAgari(testHand)) return true;
+    }
+  }
+  return false;
+}
+
+function checkTsumoButton() {
+  if (currentTurn === 0 && hands[0].length + melds[0].length - kanCounts[0] === 14 && !gameOver) {
+    if (checkAgari(hands[0])) {
+      document.getElementById('tsumo-btn').style.display = 'inline-block';
+    } else {
+      document.getElementById('tsumo-btn').style.display = 'none';
+    }
+    
+    if (checkRiichiAvailable(0)) {
+      document.getElementById('riichi-btn').style.display = 'inline-block';
+    } else {
+      document.getElementById('riichi-btn').style.display = 'none';
+    }
+
+    let counts = {};
+    hands[0].forEach(t => counts[t] = (counts[t] || 0) + 1);
+    let canAnkan = false;
+    for (let t in counts) {
+      if (counts[t] === 4) canAnkan = true;
+    }
+    if (canAnkan && !isRiichi) {
+      document.getElementById('kan-btn').style.display = 'inline-block';
+    }
+  } else {
+    document.getElementById('tsumo-btn').style.display = 'none';
+    document.getElementById('riichi-btn').style.display = 'none';
+  }
+}
+
+function calculateYaku(isTsumo, playerIdx) {
+  let yakuList = [];
+  let han = 0;
+
+  let playerIsRiichi = (playerIdx === 0) ? isRiichi : cpuRiichi[playerIdx];
+
+  if (playerIsRiichi) {
+    yakuList.push('立直（リーチ） 1翻');
+    han += 1;
+  }
+  if (isTsumo && melds[playerIdx].length === 0) {
+    yakuList.push('門前清自摸和（メンゼンツモ） 1翻');
+    han += 1;
+  }
+
+  let isTanyao = true;
+  let allTiles = [...hands[playerIdx], ...melds[playerIdx]];
+  const yaochu = ['1萬','9萬','1筒','9筒','1索','9索','東','南','西','北','白','発','中'];
+  allTiles.forEach(t => {
+    if (yaochu.includes(t)) isTanyao = false;
+  });
+  if (isTanyao) {
+    yakuList.push('断幺九（タンヤオ） 1翻');
+    han += 1;
+  }
+
+  let counts = {};
+  allTiles.forEach(t => counts[t] = (counts[t] || 0) + 1);
+  if ((counts['白'] || 0) >= 3) { yakuList.push('役牌 白 1翻'); han += 1; }
+  if ((counts['発'] || 0) >= 3) { yakuList.push('役牌 発 1翻'); han += 1; }
+  if ((counts['中'] || 0) >= 3) { yakuList.push('役牌 中 1翻'); han += 1; }
+  
+  let windIdx = (playerIdx - oya + 4) % 4;
+  let myWind = windNames[windIdx];
+  if ((counts[myWind] || 0) >= 3) { yakuList.push('自風 ' + myWind + ' 1翻'); han += 1; }
+  if ((counts['東'] || 0) >= 3 && myWind !== '東') { yakuList.push('場風 東 1翻'); han += 1; }
+
+  if (han === 0) {
+    yakuList.push('基本和了 1翻');
+    han = 1;
+  }
+
+  return { yakuList, han };
+}
+
+function processKyokuEnd(renchan, message) {
+  if (renchan) {
+    honba++;
+    alert(message + '\n\n親の連荘（れんちゃん）となります。');
+    document.getElementById('next-kyoku-btn').style.display = 'inline-block';
+  } else {
+    honba = 0;
+    oya = (oya + 1) % 4;
+    if (oya === 0) {
+      render();
+      showFinalResult(message + '\n\n全員の親が1周しました。ゲーム終了です！');
+    } else {
+      kyoku = oya + 1;
+      alert(message + '\n\n親が移動します。次は 東' + kyoku + '局 です。');
+      document.getElementById('next-kyoku-btn').style.display = 'inline-block';
+    }
+  }
+}
+
+function showFinalResult(summaryMessage) {
+  let rankings = [0, 1, 2, 3].map(index => {
+    return { name: basePlayerNames[index], score: playerScores[index] };
+  });
+  rankings.sort((a, b) => b.score - a.score);
+
+  let rankingText = rankings.map((r, idx) => {
+    return (idx + 1) + '位: ' + r.name + ' ' + r.score + '点';
+  }).join('\n');
+
+  alert(summaryMessage + '\n\n【最終対局結果（東風戦終了）】\n' + rankingText);
+}
+
+initGame();
+</script>
+
+</body>
+</html>
